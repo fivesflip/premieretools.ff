@@ -1,0 +1,480 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Edit Tools</title>
+<style>
+  /* Ingest look: plates, keycap buttons with a skirt that springs in, LED dots, SF Rounded + Mono. */
+  @font-face { font-family: Rounded; src: url('file:///System/Library/Fonts/SFNSRounded.ttf'); font-weight: 1 1000; }
+  @font-face { font-family: Mono; src: url('file:///System/Library/Fonts/SFNSMono.ttf'); font-weight: 1 1000; }
+  :root {
+    --bg:#0D0D0D; --plate:#181818; --edge:#2A2A2A; --well:#101010; --key:#242424; --skirt:#000; --rim:#333;
+    --ink:#F2F2F2; --muted:#7C7C7C; --accent:#F2F2F2; --accent-skirt:#A9A9A9; --accent-ink:#111;
+  }
+  :root[data-theme=light] {
+    --bg:#F1F1F0; --plate:#FFF; --edge:#E3E3E1; --well:#F4F4F3; --key:#FFF; --skirt:#D4D4D2; --rim:#D9D9D7;
+    --ink:#111; --muted:#8A8A88; --accent:#161616; --accent-skirt:#000; --accent-ink:#FFF;
+  }
+  * { box-sizing: border-box; }
+  html, body { background: var(--bg); }
+  body { color: var(--ink); font: 13px Rounded, -apple-system, sans-serif; margin: 0; padding: 4px 12px 12px;
+         -webkit-font-smoothing: antialiased; user-select: none; }
+  .mono { font-family: Mono, Menlo, monospace; }
+  .muted { color: var(--muted); }
+
+  header { display: flex; align-items: baseline; gap: 8px; padding: 6px 4px 10px; }
+  header h1 { font-size: 19px; font-weight: 700; margin: 0; letter-spacing: -.01em; }
+  header .ver { font: 10px Mono, monospace; color: var(--muted); }
+  header .upd { margin-left: auto; font: 600 11px Rounded, -apple-system, sans-serif; color: var(--ink);
+    background: var(--key); border: 1px solid var(--edge); border-radius: 6px; padding: 2px 8px; cursor: pointer; }
+  header .upd[hidden] { display: none; }
+
+  .led { width: 7px; height: 7px; border-radius: 50%; background: var(--muted); opacity: .35; flex: none;
+         align-self: center; transition: opacity .2s, background .2s; }
+  .led.on { background: var(--ink); opacity: 1; }
+  .led.busy { background: var(--ink); opacity: 1; animation: blink 1s ease-in-out infinite; }
+  @keyframes blink { 50% { opacity: .25; } }
+
+  .plate { background: var(--plate); border: 1px solid var(--edge); border-radius: 14px; padding: 12px; margin-bottom: 10px; }
+  .plate-head { display: flex; align-items: center; gap: 8px; }
+  .plate-head h2 { font-size: 14px; font-weight: 600; margin: 0; flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .status { font: 11px/1.45 Mono, monospace; color: var(--muted); margin-top: 8px; word-break: break-word; }
+  .status:empty { display: none; }
+  .status b { color: var(--ink); font-weight: 600; }
+  .hint { font-size: 11.5px; line-height: 1.45; color: var(--muted); margin-top: 8px; }
+  .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 10px; }
+  .spacer { flex: 1; }
+
+  /* project plate */
+  .project { display: flex; gap: 12px; align-items: center; }
+  .icon { width: 38px; height: 38px; border-radius: 9px; background: var(--key); border: 1px solid var(--rim);
+          box-shadow: 0 3px 0 var(--skirt); margin-bottom: 3px; display: grid; place-items: center; flex: none; }
+  .icon svg { width: 17px; height: 17px; fill: var(--ink); }
+  .project .txt { min-width: 0; }
+  #projName { font-size: 15px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #root { font: 11px/1.4 Mono, monospace; color: var(--muted); word-break: break-all; margin-top: 2px; }
+
+  /* keycap buttons */
+  .key { font: 600 12.5px Rounded, -apple-system, sans-serif; color: var(--ink); background: var(--key);
+         border: 1px solid var(--rim); border-radius: 9px; padding: 0 13px; height: 32px; cursor: pointer;
+         box-shadow: 0 3px 0 var(--skirt); margin-bottom: 3px; transition: transform .06s, box-shadow .06s;
+         display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; outline: none; }
+  .key:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--skirt); }
+  .key.accent { background: var(--accent); color: var(--accent-ink); border-color: rgba(255,255,255,.08); box-shadow: 0 3px 0 var(--accent-skirt); }
+  .key.accent:active { box-shadow: 0 1px 0 var(--accent-skirt); }
+  .key:disabled { opacity: .45; cursor: default; transform: none; }
+  .key svg { width: 13px; height: 13px; fill: currentColor; }
+
+  /* checkbox as compact keycap with a check */
+  .toggle { display: inline-flex; align-items: center; gap: 9px; cursor: pointer; font-size: 12.5px; }
+  .toggle input { display: none; }
+  .toggle .cap { width: 26px; height: 26px; border-radius: 7px; background: var(--key); border: 1px solid var(--rim);
+                 box-shadow: 0 3px 0 var(--skirt); margin-bottom: 3px; display: grid; place-items: center;
+                 transition: transform .06s, box-shadow .06s; flex: none; }
+  .toggle .cap svg { width: 12px; height: 12px; fill: none; stroke: var(--accent-ink); stroke-width: 3.2;
+                     stroke-linecap: round; stroke-linejoin: round; opacity: 0; }
+  .toggle input:checked + .cap { background: var(--accent); border-color: var(--accent); box-shadow: 0 3px 0 var(--accent-skirt); }
+  .toggle input:checked + .cap svg { opacity: 1; }
+  .toggle:active .cap { transform: translateY(2px); box-shadow: 0 1px 0 var(--skirt); }
+
+  /* settings wells */
+  .fields { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 10px; }
+  .field { background: var(--well); border: 1px solid var(--edge); border-radius: 8px; padding: 6px 9px 7px; min-width: 0; }
+  .field label { display: block; font: 600 9.5px Mono, monospace; letter-spacing: .06em; color: var(--muted); }
+  .field .val { display: flex; align-items: baseline; gap: 3px; margin-top: 2px; }
+  .field input { all: unset; display: block; font: 600 15px Mono, monospace; color: var(--ink); width: 100%; min-width: 0; cursor: text; }
+  .field input::-webkit-inner-spin-button { -webkit-appearance: none; }
+  .field .unit { font: 10px Mono, monospace; color: var(--muted); }
+  .field:focus-within { border-color: var(--muted); }
+
+  /* key progress row (indeterminate while enhancing) */
+  .keys { display: none; gap: 3px; height: 10px; margin-top: 10px; }
+  .keys.on { display: flex; }
+  .keys i { flex: 1; border-radius: 3px; background: var(--key); border: 1px solid var(--edge);
+            animation: run 1.6s linear infinite; }
+  @keyframes run { 0%, 30% { background: var(--accent); border-color: var(--accent); } 31%, 100% { background: var(--key); border-color: var(--edge); } }
+
+  details.plate { padding: 10px 12px; }
+  details summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: 8px;
+                    font: 600 10px Mono, monospace; letter-spacing: .08em; color: var(--muted); }
+  details summary::-webkit-details-marker { display: none; }
+  details summary::after { content: '+'; margin-left: auto; font-size: 13px; }
+  details[open] summary::after { content: '–'; }
+  #log { font: 10.5px/1.5 Mono, monospace; color: var(--muted); white-space: pre-wrap; max-height: 34vh; overflow: auto;
+         margin-top: 8px; user-select: text; }
+  #log:empty::before { content: 'Noch nichts passiert.'; }
+  ::-webkit-scrollbar { width: 6px; } ::-webkit-scrollbar-thumb { background: var(--edge); border-radius: 3px; }
+</style></head>
+<body>
+  <header>
+    <span class="led" id="ledMain"></span>
+    <h1>edit tools</h1><span class="ver" id="ver"></span>
+    <button class="upd" id="upd" hidden></button>
+  </header>
+
+  <div class="plate project">
+    <div class="icon"><svg viewBox="0 0 24 24"><path d="M3 6.5A2.5 2.5 0 0 1 5.5 4h4.2c.6 0 1.2.3 1.6.7L12.8 6h5.7A2.5 2.5 0 0 1 21 8.5v9a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 17.5z"/></svg></div>
+    <div class="txt">
+      <div id="projName">Kein Projekt</div>
+      <div id="root">Premiere-Projekt öffnen</div>
+    </div>
+  </div>
+
+  <section class="plate">
+    <div class="plate-head"><span class="led" id="ledSync"></span><h2>Footage Sync</h2></div>
+    <div class="row">
+      <label class="toggle"><input type="checkbox" id="auto"><span class="cap"><svg viewBox="0 0 12 12"><path d="M2.5 6.3 5 8.7l4.6-5.2"/></svg></span>Auto-Sync</label>
+      <span class="spacer"></span>
+      <button class="key accent" id="now"><svg viewBox="0 0 16 16"><path d="M8 1a7 7 0 1 0 0 14A7 7 0 0 0 8 1zm.75 3.5v4.69l1.72-1.72 1.06 1.06L8 12.06 4.47 8.53l1.06-1.06 1.72 1.72V4.5z"/></svg>Jetzt syncen</button>
+    </div>
+    <div class="status" id="status"></div>
+  </section>
+
+  <section class="plate">
+    <div class="plate-head"><span class="led" id="ledSeq"></span><h2>Erste Sequenz</h2></div>
+    <div class="row">
+      <label class="toggle"><input type="checkbox" id="autoSeq"><span class="cap"><svg viewBox="0 0 12 12"><path d="M2.5 6.3 5 8.7l4.6-5.2"/></svg></span>Bei neuem Projekt</label>
+      <span class="spacer"></span>
+      <button class="key" id="seqNow">Jetzt anlegen</button>
+    </div>
+    <div class="status" id="seqStatus"></div>
+    <div class="hint">1920×1080 mit der Framerate der Clips in 02_Footage, solange das Projekt noch keine Sequenz hat.</div>
+  </section>
+
+  <section class="plate">
+    <div class="plate-head"><span class="led" id="ledEnh"></span><h2>Interview Enhance</h2></div>
+    <div class="row">
+      <label class="toggle"><input type="checkbox" id="autoEnh"><span class="cap"><svg viewBox="0 0 12 12"><path d="M2.5 6.3 5 8.7l4.6-5.2"/></svg></span>Neue Interviews</label>
+      <span class="spacer"></span>
+      <button class="key" id="enhRedo">Alle neu berechnen</button>
+    </div>
+    <div class="fields">
+      <div class="field"><label for="enhStrength">SPRACHE</label><div class="val"><input type="number" id="enhStrength" min="0" max="100" step="1"><span class="unit">%</span></div></div>
+      <div class="field"><label for="enhBackground">HINTERGR.</label><div class="val"><input type="number" id="enhBackground" min="0" max="100" step="1"><span class="unit">%</span></div></div>
+      <div class="field"><label for="enhLoudness">PEGEL</label><div class="val"><input type="number" id="enhLoudness" min="-30" max="0" step="1"><span class="unit">LUFS</span></div></div>
+    </div>
+    <div class="keys" id="enhKeys"></div>
+    <div class="status" id="enhStatus"></div>
+    <div class="hint">Lokal mit DeepFilterNet. Dateien aus 03_Audio/…Interview(s) und Unterordnern landen verbessert in Interview(s)/Enhanced und werden importiert.</div>
+  </section>
+
+  <details class="plate"><summary>LOG</summary><div id="log"></div></details>
+<script>
+const path = require('path');
+const here = path.dirname(decodeURI(location.pathname));
+const { evalJsx } = require(path.join(here, 'commands.js'));
+const { projectRoot, scan, pending, isProxy, matchProxies } = require(path.join(here, 'scan.js'));
+const { footageRate, presetFor } = require(path.join(here, 'seq.js'));
+const enh = require(path.join(here, 'enhance.js'));
+const updater = require(path.join(here, 'update.js'));
+
+const $ = id => document.getElementById(id);
+const nfc = s => s.normalize('NFC');
+function log(msg) {
+  const t = new Date().toLocaleTimeString();
+  $('log').textContent = `${t}  ${msg}\n` + $('log').textContent.slice(0, 8000);
+}
+
+// ---------------------------------------------------------------- updater
+$('ver').textContent = 'v' + updater.localVersion();
+async function checkUpdate() {
+  if (updater.isDevCheckout()) return;
+  const r = await updater.check();
+  if (!r.available) return;
+  $('upd').textContent = `Update v${r.remote}`;
+  $('upd').hidden = false;
+}
+$('upd').onclick = async () => {
+  $('upd').disabled = true;
+  $('upd').textContent = 'Lädt …';
+  try {
+    const v = await updater.install();
+    // The host script is only loaded at extension start: load the new one now.
+    await evalJsx(`$.evalFile(${JSON.stringify(path.join(path.dirname(here), 'host', 'tools.jsx'))})`);
+    log(`Update auf v${v} installiert. Neue Shortcuts erscheinen erst nach Premiere-Neustart.`);
+    setTimeout(() => location.reload(), 1500);
+  } catch (e) {
+    log('Update fehlgeschlagen: ' + e.message);
+    $('upd').disabled = false;
+    $('upd').textContent = 'Update erneut versuchen';
+  }
+};
+checkUpdate();
+setInterval(checkUpdate, 6 * 60 * 60 * 1000);
+
+// Light panel if Premiere's UI brightness is set light (Ingest has both looks).
+try {
+  const c = JSON.parse(window.__adobe_cep__.getHostEnvironment()).appSkinInfo.panelBackgroundColor.color;
+  if ((c.red + c.green + c.blue) / 3 > 128) document.documentElement.dataset.theme = 'light';
+} catch (e) {}
+
+// Keycap progress row: a lit block runs across while a file is being enhanced.
+for (let i = 0; i < 18; i++) {
+  const k = document.createElement('i');
+  k.style.animationDelay = (i * 1.6 / 18 - 1.6) + 's';
+  $('enhKeys').appendChild(k);
+}
+
+function leds() {
+  $('ledMain').className = 'led' + (root ? ' on' : '') + (busy || seqBusy || enhRunning ? ' busy' : '');
+  $('ledSync').className = 'led' + (busy ? ' busy' : $('auto').checked ? ' on' : '');
+  $('ledSeq').className = 'led' + (seqBusy ? ' busy' : $('autoSeq').checked ? ' on' : '');
+  $('ledEnh').className = 'led' + (enhRunning ? ' busy' : $('autoEnh').checked ? ' on' : '');
+  $('enhKeys').classList.toggle('on', enhRunning);
+}
+setInterval(leds, 500);
+
+// ---------------------------------------------------------------- footage sync
+const INTERVAL = 15000;  // scan every 15 s
+const SETTLE = 10000;    // file must be untouched for 10 s (still copying otherwise)
+let currentProject = '', root = null, known = new Set(), lastSizes = new Map();
+let rawPath = new Map(), proxyDone = new Set(), proxyLinked = new Set();  // NFC path -> path as Premiere has it; proxies handled
+let busy = false, cycle = 0;
+
+async function refreshKnown() {
+  const paths = await evalJsx('fsMediaPaths()');
+  const list = (paths || '').split('\n').filter(Boolean);
+  known = new Set(list.map(nfc));
+  rawPath = new Map(list.map(p => [nfc(p), p]));
+}
+
+// Returns true when the open project changed since the last call.
+async function updateProject() {
+  const proj = await evalJsx('fsProjectPath()');
+  if (!proj || proj === 'undefined') {
+    currentProject = '';
+    root = null;
+    $('projName').textContent = 'Kein Projekt';
+    $('root').textContent = 'Premiere-Projekt öffnen';
+    return false;
+  }
+  if (proj === currentProject) return false;
+  currentProject = proj;
+  root = projectRoot(proj);
+  lastSizes = new Map();
+  proxyDone = new Set(); proxyLinked = new Set();
+  await refreshKnown();
+  $('projName').textContent = path.basename(proj, '.prproj');
+  $('root').textContent = root ? root.replace(/^\/Volumes\//, '') : 'Kein 02_Footage / 03_Audio / 04_Graphics neben dem Projekt gefunden';
+  if (root) log(`Projektordner: ${root}`);
+  return true;
+}
+
+async function sync(manual) {
+  if (busy) return;
+  busy = true;
+  try {
+    const changed = await updateProject();
+    if (!currentProject) return;
+    if (!changed && (manual || ++cycle % 20 === 0)) {
+      await refreshKnown();  // catch items removed or relinked by hand
+    }
+    if (!root) return;
+
+    const all = scan(root);
+    const found = all.filter(f => !isProxy(f.file, root));  // proxies get attached, not imported
+    const now = Date.now();
+    let ready = pending(found, known, lastSizes, SETTLE, now);
+    if (manual) ready = found.filter(f => !known.has(nfc(f.file)) && now - f.mtime >= SETTLE);
+    const waiting = found.filter(f => !known.has(nfc(f.file))).length - ready.length;
+
+    const byBin = new Map();
+    for (const f of ready) {
+      if (!byBin.has(f.bin)) byBin.set(f.bin, []);
+      byBin.get(f.bin).push(f.file);
+    }
+    for (const [bin, files] of byBin) {
+      const res = await evalJsx(`fsImport(${JSON.stringify(files)}, ${JSON.stringify(bin)})`);
+      if (res === 'ok') {
+        files.forEach(f => known.add(nfc(f)));
+        log(`+${files.length} → ${bin}\n    ` + files.map(f => path.basename(f)).join('\n    '));
+        if (enh.isInterview(bin)) queueEnhance(files);
+      } else {
+        log(`Import in ${bin} fehlgeschlagen: ${res}`);
+      }
+    }
+    const linked = await attachProxies(all, now);
+    $('status').textContent = `${new Date().toLocaleTimeString().slice(0, 5)} · ${found.length} Dateien` +
+      (linked ? ` · ${linked} Proxies verknüpft` : '') +
+      (waiting > 0 ? ` · ${waiting} werden noch kopiert` : '');
+  } catch (e) {
+    log('Fehler: ' + e.message);
+  } finally {
+    busy = false;
+  }
+}
+
+// Attaches proxies whose original is in the project and that are fully copied.
+// Returns how many proxies are attached in this project so far.
+async function attachProxies(all, now) {
+  const todo = matchProxies(all, root).filter(p =>
+    !proxyDone.has(nfc(p.proxy)) && known.has(nfc(p.orig)) && now - p.mtime >= SETTLE);
+  if (todo.length) {
+    // Originals imported in this same pass aren't in rawPath yet: fall back to the scanned path.
+    const pairs = todo.map(p => ({ orig: rawPath.get(nfc(p.orig)) || p.orig, proxy: p.proxy }));
+    const res = await evalJsx(`fsAttachProxies(${JSON.stringify(pairs)})`);
+    if (res && res.startsWith('ERR')) { log('Proxy: ' + res); return proxyLinked.size; }
+    const answered = new Map();   // NFC original -> result line
+    for (const l of (res || '').split('\n').filter(Boolean)) answered.set(nfc(l.split('\t')[1] || ''), l);
+    const newly = [];
+    for (const p of todo) {
+      const l = answered.get(nfc(p.orig));
+      if (!l) continue;           // not in the project yet (import still running): try again next pass
+      proxyDone.add(nfc(p.proxy));  // answered: don't retry failures every 15 s
+      if (l.startsWith('fail')) log('Proxy: ' + path.basename(p.proxy) + ' – ' + l.split('\t')[0].slice(5));
+      else { proxyLinked.add(nfc(p.proxy)); if (l.startsWith('ok')) newly.push(path.basename(p.proxy)); }
+    }
+    if (newly.length) log(`Proxy verknüpft: ${newly.length}\n    ` + newly.join('\n    '));
+  }
+  return proxyLinked.size;
+}
+
+let timer = null;
+function setAuto(on) {
+  clearInterval(timer);
+  timer = on ? setInterval(() => sync(false), INTERVAL) : null;
+  try { localStorage.setItem('editToolsAutoSync', on ? '1' : '0'); } catch (e) {}
+}
+$('now').onclick = () => sync(true);
+$('auto').onchange = e => setAuto(e.target.checked);
+let auto = false;  // off by default so opening an old project doesn't import everything
+try { auto = localStorage.getItem('editToolsAutoSync') === '1'; } catch (e) {}
+$('auto').checked = auto;
+setAuto(auto);
+
+// ---------------------------------------------------------------- first sequence
+// Remembered per project, so deleting all sequences later doesn't bring one back.
+const seqKey = () => 'editToolsSeqDone:' + currentProject;
+let seqBusy = false;
+
+async function firstSequence(manual) {
+  if (seqBusy) return;
+  seqBusy = true;
+  try {
+    await updateProject();
+    if (!currentProject) return;
+    if (!manual) {
+      if (!$('autoSeq').checked) return;
+      try { if (localStorage.getItem(seqKey())) return; } catch (e) {}
+      const count = +(await evalJsx('fsSequenceCount()'));
+      if (count !== 0) {  // existing project: never touch it
+        try { localStorage.setItem(seqKey(), 'existing'); } catch (e) {}
+        return;
+      }
+    }
+    if (!root) { $('seqStatus').textContent = 'Kein 02_Footage neben dem Projekt gefunden'; return; }
+    const rate = await footageRate(root);
+    if (!rate) { $('seqStatus').textContent = 'Warte auf Videoclips in 02_Footage …'; return; }
+    const preset = presetFor(rate.num / rate.den);
+    if (!preset) { $('seqStatus').textContent = 'Kein HD-1080p-Preset in Premiere gefunden'; return; }
+    const name = `${path.basename(currentProject, '.prproj')} 1080p${rate.label}`;
+    const res = await evalJsx(`fsCreateSequence(${JSON.stringify(name)}, ${JSON.stringify(preset)}, ${rate.frameTicks})`);
+    if (res === 'ok') {
+      try { localStorage.setItem(seqKey(), 'created'); } catch (e) {}
+      $('seqStatus').textContent = `„${name}“ angelegt (${rate.count} von ${Math.min(rate.total, 20)} Clips mit ${rate.label} fps)`;
+      log(`Sequenz ${name}: 1920×1080, ${rate.num}/${rate.den} fps`);
+    } else {
+      $('seqStatus').textContent = 'Sequenz: ' + res;
+      log('Sequenz: ' + res);
+    }
+  } catch (e) {
+    log('Fehler: ' + e.message);
+  } finally {
+    seqBusy = false;
+  }
+}
+
+let autoSeq = true;
+try { autoSeq = localStorage.getItem('editToolsAutoSeq') !== '0'; } catch (e) {}
+$('autoSeq').checked = autoSeq;
+$('autoSeq').onchange = e => { try { localStorage.setItem('editToolsAutoSeq', e.target.checked ? '1' : '0'); } catch (err) {} firstSequence(false); };
+$('seqNow').onclick = () => firstSequence(true);
+setInterval(() => firstSequence(false), INTERVAL);
+
+// ---------------------------------------------------------------- interview enhance
+const enhSettings = { strength: 60, background: 5, loudness: -8, auto: true, v: 2 };
+try { Object.assign(enhSettings, JSON.parse(localStorage.getItem('editToolsEnhance') || '{}')); } catch (e) {}
+const saveEnh = () => { try { localStorage.setItem('editToolsEnhance', JSON.stringify(enhSettings)); } catch (e) {} };
+// v2: louder, fuller chain. Settings saved before it move to the new defaults (auto stays).
+if ((enhSettings.v || 1) < 2) { Object.assign(enhSettings, { strength: 60, background: 5, loudness: -8, v: 2 }); saveEnh(); }
+$('autoEnh').checked = enhSettings.auto;
+$('enhStrength').value = enhSettings.strength;
+$('enhBackground').value = enhSettings.background;
+$('enhLoudness').value = enhSettings.loudness;
+$('enhLoudness').onchange = e => { enhSettings.loudness = +e.target.value; saveEnh(); };
+$('autoEnh').onchange = e => { enhSettings.auto = e.target.checked; saveEnh(); };
+$('enhStrength').onchange = e => { enhSettings.strength = +e.target.value; saveEnh(); };
+$('enhBackground').onchange = e => { enhSettings.background = +e.target.value; saveEnh(); };
+
+const enhQueue = [];
+let enhRunning = false;
+
+function missingOutput(f) {
+  const out = enh.outputFor(root, f);
+  return !require('fs').existsSync(out) && !enhQueue.some(q => q.out === out);
+}
+
+function queueEnhance(files, redo) {
+  if ((!enhSettings.auto && !redo) || !root) return;
+  for (const f of files.filter(f => enh.isSpeechFile(f) && (redo ? !enhQueue.some(q => q.file === f) : missingOutput(f)))) {
+    enhQueue.push({ file: f, out: enh.outputFor(root, f), root, redo: !!redo });
+  }
+  runEnhance();
+}
+
+// Recomputes every interview file in the project with the current settings (overwrites results).
+$('enhRedo').onclick = async () => {
+  await updateProject();
+  if (!root) return;
+  await refreshKnown();
+  const files = scan(root).filter(f => enh.isInterview(f.bin) && known.has(nfc(f.file))).map(f => f.file);
+  log(`Neu berechnen: ${files.filter(enh.isSpeechFile).length} Interview-Dateien`);
+  queueEnhance(files, true);
+};
+
+// Interview files that are already in the project (imported by hand, or before this tool
+// existed) and have no enhanced version yet. Runs without Auto-Sync.
+async function checkInterviews() {
+  if (!enhSettings.auto || enhRunning) return;
+  await updateProject();
+  if (!root) return;
+  const todo = scan(root).filter(f => enh.isInterview(f.bin) && enh.isSpeechFile(f.file) && missingOutput(f.file));
+  if (!todo.length) return;
+  await refreshKnown();
+  queueEnhance(todo.filter(f => known.has(nfc(f.file))).map(f => f.file));
+}
+
+async function runEnhance() {
+  if (enhRunning) return;
+  enhRunning = true;
+  while (enhQueue.length) {
+    const job = enhQueue[0];
+    $('enhStatus').textContent = `${path.basename(job.file)} …` + (enhQueue.length > 1 ? ` · noch ${enhQueue.length - 1}` : '');
+    leds();
+    try {
+      const existed = require('fs').existsSync(job.out);
+      await enh.enhance(job.file, job.out, enhSettings.strength, enhSettings.background, enhSettings.loudness);
+      log(`Enhanced: ${path.basename(job.out)}`);
+      if (job.root !== root) {
+        // project changed meanwhile: Footage Sync picks the file up next time
+      } else if (existed && known.has(nfc(job.out))) {
+        const res = await evalJsx(`fsRefresh(${JSON.stringify(job.out)})`);
+        if (res !== 'ok') log(`Aktualisieren von ${path.basename(job.out)}: ${res}`);
+      } else {
+        // Import right away into the mirrored bin, so this works without Auto-Sync too.
+        const bin = path.relative(root, path.dirname(job.out)).split(path.sep).join('/');
+        const res = await evalJsx(`fsImport(${JSON.stringify([job.out])}, ${JSON.stringify(bin)})`);
+        if (res === 'ok') known.add(nfc(job.out));
+        else log(`Import von ${path.basename(job.out)} fehlgeschlagen: ${res}`);
+      }
+    } catch (e) {
+      log(`Enhance ${path.basename(job.file)} fehlgeschlagen: ${e.message}`);
+    }
+    enhQueue.shift();
+  }
+  $('enhStatus').textContent = '';
+  enhRunning = false;
+}
+
+setInterval(checkInterviews, INTERVAL);
+
+sync(false).then(() => firstSequence(false)).then(checkInterviews);
+</script>
+</body></html>

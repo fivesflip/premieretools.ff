@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ExtensionManifest Version="7.0" ExtensionBundleId="com.fivesflip.edittools" ExtensionBundleVersion="2.3.0" ExtensionBundleName="Edit Tools" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+  <ExtensionList>
+    <Extension Id="com.fivesflip.edittools.panel" Version="2.3.0" />
+    <Extension Id="com.fivesflip.edittools.warp" Version="2.3.0" />
+  </ExtensionList>
+  <ExecutionEnvironment>
+    <HostList><Host Name="PPRO" Version="22.0" /></HostList>
+    <LocaleList><Locale Code="All" /></LocaleList>
+    <RequiredRuntimeList><RequiredRuntime Name="CSXS" Version="11.0" /></RequiredRuntimeList>
+  </ExecutionEnvironment>
+  <DispatchInfoList>
+    <Extension Id="com.fivesflip.edittools.panel">
+      <DispatchInfo>
+        <Resources>
+          <MainPath>./client/index.html</MainPath>
+          <ScriptPath>./host/tools.jsx</ScriptPath>
+          <CEFCommandLine><Parameter>--enable-nodejs</Parameter><Parameter>--mixed-context</Parameter></CEFCommandLine>
+        </Resources>
+        <Lifecycle><AutoVisible>true</AutoVisible></Lifecycle>
+        <UI>
+          <Type>Panel</Type>
+          <Menu>Edit Tools</Menu>
+          <Geometry><Size><Height>380</Height><Width>320</Width></Size></Geometry>
+        </UI>
+      </DispatchInfo>
+    </Extension>
+    <Extension Id="com.fivesflip.edittools.warp">
+      <DispatchInfo>
+        <Resources>
+          <MainPath>./client/trigger-warp.html</MainPath>
+          <ScriptPath>./host/tools.jsx</ScriptPath>
+          <CEFCommandLine><Parameter>--enable-nodejs</Parameter><Parameter>--mixed-context</Parameter></CEFCommandLine>
+        </Resources>
+        <Lifecycle><AutoVisible>true</AutoVisible></Lifecycle>
+        <UI>
+          <Type>Modeless</Type>
+          <Menu>Edit Tools: Warp Stabilizer</Menu>
+          <Geometry><Size><Height>60</Height><Width>320</Width></Size></Geometry>
+        </UI>
+      </DispatchInfo>
+    </Extension>
+  </DispatchInfoList>
+</ExtensionManifest>

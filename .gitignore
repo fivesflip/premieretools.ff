@@ -1,0 +1,6 @@
+# Debug ports for local development (CEP remote debugging), never ship
+.debug
+.DS_Store
+__pycache__/
+*.pyc
+node_modules/
