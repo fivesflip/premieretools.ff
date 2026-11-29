@@ -1,5 +1,6 @@
 // Updater: compares the installed version (CSXS/manifest.xml) with the one on GitHub and
-// installs the latest main branch over this extension folder. Uses curl + tar + ditto (macOS).
+// installs the latest main branch over this extension folder. The repo is private, so downloads
+// go through the GitHub CLI (gh) and its login; tar + ditto come with macOS.
 // A git checkout (developer machine) is never overwritten: update it with git pull instead.
 const fs = require('fs');
 const os = require('os');
@@ -9,13 +10,17 @@ const { execFile } = require('child_process');
 const REPO = 'fivesflip/premieretools.ff';
 const BRANCH = 'main';
 const ROOT = path.dirname(__dirname);
-const MANIFEST_URL = `https://raw.githubusercontent.com/${REPO}/${BRANCH}/CSXS/manifest.xml`;
-const TARBALL_URL = `https://codeload.github.com/${REPO}/tar.gz/refs/heads/${BRANCH}`;
+const GH = ['/opt/homebrew/bin/gh', '/usr/local/bin/gh'].find(p => fs.existsSync(p));
 
-function run(cmd, args) {
+function run(cmd, args, opts) {
   return new Promise((resolve, reject) =>
-    execFile(cmd, args, { maxBuffer: 64 * 1024 * 1024 }, (err, stdout, stderr) =>
-      err ? reject(new Error((stderr || err.message).trim())) : resolve(stdout)));
+    execFile(cmd, args, Object.assign({ maxBuffer: 64 * 1024 * 1024, timeout: 120000 }, opts),
+      (err, stdout, stderr) => err ? reject(new Error((stderr || err.message).trim())) : resolve(stdout)));
+}
+
+function gh(args, opts) {
+  if (!GH) return Promise.reject(new Error('GitHub CLI fehlt: brew install gh && gh auth login'));
+  return run(GH, args, opts);
 }
 
 function versionOf(xml) {
@@ -44,7 +49,10 @@ function isDevCheckout() {
 async function check() {
   const local = localVersion();
   let remote = null;
-  try { remote = versionOf(await run('curl', ['-fsSL', '--max-time', '10', MANIFEST_URL])); } catch (e) {}
+  try {
+    remote = versionOf(await gh(['api', `repos/${REPO}/contents/CSXS/manifest.xml?ref=${BRANCH}`,
+      '-H', 'Accept: application/vnd.github.raw'], { timeout: 15000 }));
+  } catch (e) {}
   return { local, remote, available: !!(remote && local && newer(remote, local)) };
 }
 
@@ -57,7 +65,7 @@ async function install() {
     const tgz = path.join(tmp, 'main.tar.gz');
     const dir = path.join(tmp, 'src');
     fs.mkdirSync(dir);
-    await run('curl', ['-fsSL', '--max-time', '120', '-o', tgz, TARBALL_URL]);
+    fs.writeFileSync(tgz, await gh(['api', `repos/${REPO}/tarball/${BRANCH}`], { encoding: 'buffer' }));
     await run('tar', ['-xzf', tgz, '-C', dir, '--strip-components', '1']);
     if (!versionOf(fs.readFileSync(path.join(dir, 'CSXS', 'manifest.xml'), 'utf8'))) {
       throw new Error('Download unvollständig (kein manifest.xml)');

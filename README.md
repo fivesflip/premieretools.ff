@@ -9,16 +9,23 @@ CEP-Panel für Premiere Pro 22+ (macOS).
 
 ## Installation
 
-Terminal öffnen und einfügen:
+Das Repo ist privat. Du brauchst die GitHub-CLI und einen GitHub-Account mit Zugriff auf das Repo:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/fivesflip/premieretools.ff/main/install.sh | bash
+brew install gh
+gh auth login
+```
+
+Dann installieren:
+
+```bash
+gh api repos/fivesflip/premieretools.ff/contents/install.sh -H 'Accept: application/vnd.github.raw' | bash
 ```
 
 Mit Interview Enhance (installiert ffmpeg über Homebrew und eine Python-3.11-Umgebung, ca. 1–2 GB):
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/fivesflip/premieretools.ff/main/install.sh | bash -s -- --enhance
+gh api repos/fivesflip/premieretools.ff/contents/install.sh -H 'Accept: application/vnd.github.raw' | bash -s -- --enhance
 ```
 
 Danach:
@@ -31,7 +38,7 @@ Der Installer setzt `PlayerDebugMode` für CSXS 11 und 12, weil die Erweiterung 
 
 ## Updates
 
-Das Panel prüft beim Öffnen und alle 6 Stunden, ob auf GitHub eine neuere Version liegt (`ExtensionBundleVersion` in `CSXS/manifest.xml`). Ist eine da, erscheint oben rechts **Update vX.Y.Z**. Ein Klick installiert sie, Einstellungen bleiben erhalten. Neue Shortcuts erscheinen erst nach einem Premiere-Neustart.
+Das Panel prüft beim Öffnen und alle 6 Stunden über den `gh`-Login, ob auf GitHub eine neuere Version liegt (`ExtensionBundleVersion` in `CSXS/manifest.xml`). Ist eine da, erscheint oben rechts **Update vX.Y.Z**. Ein Klick installiert sie, Einstellungen bleiben erhalten. Neue Shortcuts erscheinen erst nach einem Premiere-Neustart.
 
 Ein Git-Checkout wird nie überschrieben, dort mit `git pull` aktualisieren.
 
