@@ -321,7 +321,12 @@ async function attachProxies(all, now) {
       if (l.startsWith('fail')) log('Proxy: ' + path.basename(p.proxy) + ' – ' + l.split('\t')[0].slice(5));
       else { proxyLinked.add(nfc(p.proxy)); if (l.startsWith('ok')) newly.push(path.basename(p.proxy)); }
     }
-    if (newly.length) log(`Proxy verknüpft: ${newly.length}\n    ` + newly.join('\n    '));
+    if (newly.length) {
+      log(`Proxy verknüpft: ${newly.length}\n    ` + newly.join('\n    '));
+      // Attached proxies only play when Premiere's "Toggle Proxies" is on.
+      const was = await evalJsx('var w = app.getEnableProxies(); if (!w) app.setEnableProxies(1); w');
+      if (was === '0' || was === 'false') log('Proxy-Wiedergabe eingeschaltet (Programmmonitor › Proxys umschalten)');
+    }
   }
   return proxyLinked.size;
 }
