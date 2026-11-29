@@ -10,7 +10,8 @@ const { execFile } = require('child_process');
 const REPO = 'fivesflip/premieretools.ff';
 const BRANCH = 'main';
 const ROOT = path.dirname(__dirname);
-const MANIFEST_URL = `https://raw.githubusercontent.com/${REPO}/${BRANCH}/CSXS/manifest.xml`;
+// GitHub API instead of raw.githubusercontent (that one caches for minutes); 60 calls/h without login.
+const MANIFEST_URL = `https://api.github.com/repos/${REPO}/contents/CSXS/manifest.xml?ref=${BRANCH}`;
 const TARBALL_URL = `https://codeload.github.com/${REPO}/tar.gz/refs/heads/${BRANCH}`;
 
 function run(cmd, args, opts) {
@@ -46,8 +47,8 @@ async function check() {
   const local = localVersion();
   let remote = null;
   try {
-    // cache-busting query: raw.githubusercontent caches for a few minutes
-    remote = versionOf(await run('curl', ['-fsSL', '--max-time', '10', `${MANIFEST_URL}?t=${Date.now()}`]));
+    remote = versionOf(await run('curl', ['-fsSL', '--max-time', '10', '-H', 'Accept: application/vnd.github.raw',
+      MANIFEST_URL]));
   } catch (e) {}
   return { local, remote, available: !!(remote && local && newer(remote, local)) };
 }
