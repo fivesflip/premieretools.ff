@@ -2,7 +2,7 @@
 
 CEP-Panel für Premiere Pro 22+ (macOS).
 
-- **Footage Sync:** importiert neue Dateien aus `02_Footage`, `03_Audio` und `04_Graphics` neben dem Projekt in passende Bins. Proxies aus `Proxy`-, `Proxies`- oder `SUB`-Ordnern werden nicht importiert, sondern ans Original gehängt.
+- **Footage Sync:** importiert neue Dateien aus `02_Footage`, `03_Audio` und `04_Graphics` neben dem Projekt in passende Bins. Proxies aus `Proxy`-, `Proxies`- oder `SUB`-Ordnern werden nicht importiert, sondern ans Original gehängt. Abgespielt werden sie nur, wenn der Schalter **Proxys** an ist (Standard: aus).
 - **Erste Sequenz:** legt bei einem neuen Projekt eine 1920×1080-Sequenz mit der Framerate des Footage an.
 - **Interview Enhance:** verbessert Interviews aus `03_Audio/…Interview(s)` lokal mit DeepFilterNet: Rauschen raus, voller, P-Laute gedämpft, −8 LUFS.
 - **Warp Stabilizer per Shortcut:** setzt Warp auf die markierten Clips. Clips mit Speed werden vorher automatisch genestet.

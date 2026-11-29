@@ -121,6 +121,7 @@
     <div class="plate-head"><span class="led" id="ledSync"></span><h2>Footage Sync</h2></div>
     <div class="row">
       <label class="toggle"><input type="checkbox" id="auto"><span class="cap"><svg viewBox="0 0 12 12"><path d="M2.5 6.3 5 8.7l4.6-5.2"/></svg></span>Auto-Sync</label>
+      <label class="toggle" title="Proxys in Premiere abspielen (Proxys umschalten)"><input type="checkbox" id="useProxy"><span class="cap"><svg viewBox="0 0 12 12"><path d="M2.5 6.3 5 8.7l4.6-5.2"/></svg></span>Proxys</label>
       <span class="spacer"></span>
       <button class="key accent" id="now"><svg viewBox="0 0 16 16"><path d="M8 1a7 7 0 1 0 0 14A7 7 0 0 0 8 1zm.75 3.5v4.69l1.72-1.72 1.06 1.06L8 12.06 4.47 8.53l1.06-1.06 1.72 1.72V4.5z"/></svg>Jetzt syncen</button>
     </div>
@@ -321,15 +322,38 @@ async function attachProxies(all, now) {
       if (l.startsWith('fail')) log('Proxy: ' + path.basename(p.proxy) + ' – ' + l.split('\t')[0].slice(5));
       else { proxyLinked.add(nfc(p.proxy)); if (l.startsWith('ok')) newly.push(path.basename(p.proxy)); }
     }
-    if (newly.length) {
-      log(`Proxy verknüpft: ${newly.length}\n    ` + newly.join('\n    '));
-      // Attached proxies only play when Premiere's "Toggle Proxies" is on.
-      const was = await evalJsx('var w = app.getEnableProxies(); if (!w) app.setEnableProxies(1); w');
-      if (was === '0' || was === 'false') log('Proxy-Wiedergabe eingeschaltet (Programmmonitor › Proxys umschalten)');
-    }
+    if (newly.length) log(`Proxy verknüpft: ${newly.length}\n    ` + newly.join('\n    '));
   }
   return proxyLinked.size;
 }
+
+// Proxy playback (Premiere's "Toggle Proxies"): off by default, on only when the user wants it.
+// Linking happens either way; this only decides whether Premiere plays the proxies.
+let useProxy = false;
+try { useProxy = localStorage.getItem('editToolsUseProxy') === '1'; } catch (e) {}
+$('useProxy').checked = useProxy;
+function setProxyPlayback(on) {
+  useProxy = on;
+  $('useProxy').checked = on;
+  try { localStorage.setItem('editToolsUseProxy', on ? '1' : '0'); } catch (e) {}
+  return evalJsx(`(app.setEnableProxies(${on ? 1 : 0}), app.getEnableProxies())`);
+}
+$('useProxy').onchange = async e => {
+  await setProxyPlayback(e.target.checked);
+  log(e.target.checked ? 'Proxy-Wiedergabe an' : 'Proxy-Wiedergabe aus');
+};
+setProxyPlayback(useProxy);
+// Follow Premiere's own button, so the checkbox never lies.
+setInterval(async () => {
+  // plain evalScript: this runs every 5 s and shouldn't fill the log
+  const res = await new Promise(r => window.__adobe_cep__.evalScript('String(app.getEnableProxies())', r));
+  const on = /^(1|true)$/.test(res);
+  if (on !== useProxy) {
+    useProxy = on;
+    $('useProxy').checked = on;
+    try { localStorage.setItem('editToolsUseProxy', on ? '1' : '0'); } catch (e) {}
+  }
+}, 5000);
 
 let timer = null;
 function setAuto(on) {
