@@ -33,7 +33,8 @@ function notify(msg) {
 }
 
 function git(...args) {
-  return execFileSync('git', args, { cwd: ROOT, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
+  // no trim at the start: porcelain lines begin with a status column that may be a space
+  return execFileSync('git', args, { cwd: ROOT, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).replace(/\s+$/, '');
 }
 
 // Syntax checks for everything that ships. Returns a list of problems (empty = fine).

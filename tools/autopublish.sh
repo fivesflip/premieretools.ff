@@ -25,7 +25,12 @@ case "${1:-status}" in
 </dict></plist>
 EOF
     launchctl bootout "gui/$(id -u)/$LABEL" 2>/dev/null || true
-    launchctl bootstrap "gui/$(id -u)" "$PLIST"
+    # bootout finishes asynchronously: retry until launchd accepts the new job
+    for i in 1 2 3 4 5 6 7 8 9 10; do
+      launchctl bootstrap "gui/$(id -u)" "$PLIST" 2>/dev/null && break
+      [ "$i" = 10 ] && { echo "launchctl bootstrap fehlgeschlagen"; exit 1; }
+      sleep 1
+    done
     echo "Auto-Publish läuft. Log: $LOGDIR/autopublish.log"
     ;;
   uninstall)
