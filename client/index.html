@@ -175,30 +175,40 @@ function log(msg) {
 
 // ---------------------------------------------------------------- updater
 $('ver').textContent = 'v' + updater.localVersion();
-async function checkUpdate() {
-  if (updater.isDevCheckout()) return;
-  const r = await updater.check();
-  if (!r.available) return;
-  $('upd').textContent = `Update v${r.remote}`;
+// Updates install by themselves: at panel start and every 3 hours, but only while nothing runs
+// (sync, first sequence, enhance). Busy? Try again in a minute. The button stays as fallback
+// when an automatic install fails.
+const UPDATE_EVERY = 3 * 60 * 60 * 1000;
+let updating = false;
+async function installUpdate(v) {
+  if (updating) return;
+  updating = true;
   $('upd').hidden = false;
-}
-$('upd').onclick = async () => {
   $('upd').disabled = true;
-  $('upd').textContent = 'Lädt …';
+  $('upd').textContent = `Update v${v} …`;
   try {
-    const v = await updater.install();
+    const now = await updater.install();
     // The host script is only loaded at extension start: load the new one now.
     await evalJsx(`$.evalFile(${JSON.stringify(path.join(path.dirname(here), 'host', 'tools.jsx'))})`);
-    log(`Update auf v${v} installiert. Neue Shortcuts erscheinen erst nach Premiere-Neustart.`);
+    log(`Update auf v${now} installiert. Neue Shortcuts erscheinen erst nach Premiere-Neustart.`);
     setTimeout(() => location.reload(), 1500);
   } catch (e) {
+    updating = false;
     log('Update fehlgeschlagen: ' + e.message);
     $('upd').disabled = false;
     $('upd').textContent = 'Update erneut versuchen';
+    $('upd').onclick = () => installUpdate(v);
   }
-};
-checkUpdate();
-setInterval(checkUpdate, 6 * 60 * 60 * 1000);
+}
+async function checkUpdate() {
+  if (updater.isDevCheckout() || updating) return;
+  const r = await updater.check();
+  if (!r.available) return;
+  if (busy || seqBusy || enhRunning) { setTimeout(checkUpdate, 60 * 1000); return; }
+  installUpdate(r.remote);
+}
+setTimeout(checkUpdate, 5000);   // after start-up (the busy flags are declared further down)
+setInterval(checkUpdate, UPDATE_EVERY);
 
 // Light panel if Premiere's UI brightness is set light (Ingest has both looks).
 try {

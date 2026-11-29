@@ -31,11 +31,19 @@ Der Installer setzt `PlayerDebugMode` für CSXS 11 und 12, weil die Erweiterung 
 
 ## Updates
 
-Das Panel prüft beim Öffnen und alle 6 Stunden, ob auf GitHub eine neuere Version liegt (`ExtensionBundleVersion` in `CSXS/manifest.xml`). Ist eine da, erscheint oben rechts **Update vX.Y.Z**. Ein Klick installiert sie, Einstellungen bleiben erhalten. Neue Shortcuts erscheinen erst nach einem Premiere-Neustart.
+Updates installieren sich von selbst: beim Öffnen des Panels und dann alle 3 Stunden. Läuft gerade ein Sync, eine Sequenz-Anlage oder Interview Enhance, wartet das Update, bis das fertig ist. Einstellungen bleiben erhalten. Neue Shortcuts erscheinen erst nach einem Premiere-Neustart. Schlägt ein Update fehl, erscheint oben rechts ein Button zum erneuten Versuchen.
 
 Ein Git-Checkout wird nie überschrieben, dort mit `git pull` aktualisieren.
 
-**Neue Version veröffentlichen:** `ExtensionBundleVersion` und die beiden `Extension … Version` in `CSXS/manifest.xml` hochzählen, committen, nach `main` pushen.
+## Veröffentlichen (Entwicklerrechner)
+
+`tools/autopublish.js` beobachtet das Repo. 60 Sekunden nach der letzten Änderung prüft es die Syntax aller Dateien, zählt die Patch-Version in `CSXS/manifest.xml` hoch, committet und pusht. Fehlerhafter Code wird nicht gepusht, sondern landet als Mitteilung und in `~/Library/Logs/EditTools/autopublish.log`. Hast du die Version selbst geändert, wird sie übernommen statt hochgezählt.
+
+```bash
+tools/autopublish.sh install     # startet mit dem Mac
+tools/autopublish.sh status
+tools/autopublish.sh uninstall
+```
 
 ## Entwicklung
 
